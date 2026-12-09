@@ -1,8 +1,8 @@
 const MODEL_CANDIDATES = [
+  "gemini-3.8-flash",
   "gemini-3.5-flash",
   "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash"
+  "gemini-2.5-flash-lite"
 ];
 
 const CREATOR_IDENTITY =
@@ -126,7 +126,7 @@ export default async function handler(req, res) {
           upstream.status === 404 ||
           upstream.status === 429 ||
           upstream.status === 503 ||
-          /not found|high demand|overloaded|unavailable|quota|rate|unsupported/i.test(errDetail);
+          /not found|high demand|overloaded|unavailable|quota|rate|unsupported|no longer available/i.test(errDetail);
 
         if (fallbackEligible) {
           continue;
