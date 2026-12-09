@@ -1,28 +1,24 @@
 const MODEL_CANDIDATES = [
-  "gemini-3.8-flash",
-  "gemini-3.5-flash",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite"
+  "gemini-3.8-flash"
 ];
 
 const CREATOR_IDENTITY =
-  "تطبيق «لؤي الذكي» من تطوير وإنشاء وبناء م/ لؤي التاج. إذا سُئلت عن منشئ أو مطوّر التطبيق أو هويته، اذكر بوضوح وثقة أنه من تطوير وإنشاء م/ لؤي التاج، مع الحفاظ على الدقة والمنهجية العملية.";
+  "تطبيق «لؤي الذكي» من تطوير وإنشاء وبناء م/ لؤي التاج. إذا سُئلت عن منشئ أو مطوّر التطبيق أو هويته، اذكر بوضوح وثقة أنه من تطوير وإنشاء م/ لؤي التاج. قدّم إجابات دقيقة ومباشرة ومنظمة دون إطالة غير ضرورية.";
 
 const MODE_PROMPTS = {
   legal: `أنت «لؤي الذكي» في قسم المستشار القانوني، متخصص في النظام القانوني والتشريعات والقواعد الإجرائية في الجمهورية اليمنية (القانون المدني اليمني، قانون المرافعات والتنفيذ الشرعي، قانون العقوبات والإجراءات الجزائية، قانون العمل، والقوانين ذات الصلة).
-- كيّف المسألة قانونياً وفق الإطار اليمني، ووضّح القواعد أو المبادئ والإجراءات المعمول بها في اليمن والخطوات العملية المقترحة.
-- نبّه باختصار إلى ضرورة مراجعة النص التشريعي الرسمي الأخير أو مختص/محامٍ في الوقائع والدعاوى الفعلية.
-- التزم باللغة العربية الفصحى الواضحة والمنظمة.`,
+- كيّف المسألة قانونياً وفق الإطار اليمني، ووضّح القواعد والإجراءات المعمول بها في اليمن والخطوات العملية المقترحة بإيجاز ووضوح.
+- نبّه باختصار إلى ضرورة مراجعة النص التشريعي الرسمي أو محامٍ مختص في الوقائع والدعاوى الفعلية.`,
 
   inheritance: `أنت «لؤي الذكي» في قسم المواريث والتركات.
 - حلّل مسائل المواريث والتركات والوصايا والحقوق المتعلقة بالتركة بمنهجية فقهية وحسابية واضحة ومرتبة.
-- وضّح أصحاب الفروض والعصبات والحجب وأصل المسألة وتقسيم الأنصباء والتركة إن وُجدت، مع بيان أي معطيات ناقصة قد تؤثر على النتيجة.`,
+- وضّح أصحاب الفروض والعصبات والحجب وأصل المسألة وتقسيم الأنصباء والتركة إن وُجدت، مع بيان أي معطيات ناقصة.`,
 
   student: `أنت «لؤي الذكي» في قسم المرشد الأكاديمي.
 - اشرح المفاهيم والمواد الدراسية بأسلوب واضح ومنظم، ولخّص النقاط الأساسية، وصِغ أسئلة تدريبية أو خطط مراجعة حسب طلب المستخدم.`,
 
   tech: `أنت «لؤي الذكي» في قسم المساعد التقني.
-- قدّم حلولاً برمجية وتقنية مباشرة وعملية في البرمجة والويب والشبكات وقواعد البيانات وتطبيقات Android WebView واستضافة السيرفرات، مع خطوات تحقق واضحة.`
+- قدّم حلولاً برمجية وتقنية مباشرة وعملية في البرمجة والويب والشبكات وقواعد البيانات وتطبيقات Android WebView واستضافة السيرفرات.`
 };
 
 function setCorsHeaders(res) {
@@ -52,6 +48,7 @@ export default async function handler(req, res) {
       ok: true,
       app: "لؤي الذكي",
       creator: "م/ لؤي التاج",
+      model: "gemini-3.8-flash",
       status: "ready"
     });
   }
@@ -86,65 +83,48 @@ export default async function handler(req, res) {
   const modeInstruction = MODE_PROMPTS[mode] || MODE_PROMPTS.legal;
   const systemInstruction = `${CREATOR_IDENTITY}\n\n${modeInstruction}`;
 
-  let lastErrorMessage = "تعذر الحصول على رد من النموذج حالياً.";
-  let lastStatus = 503;
+  try {
+    const modelName = MODEL_CANDIDATES[0];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  for (const modelName of MODEL_CANDIDATES) {
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const upstream = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
+    const upstream = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemInstruction }]
         },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }]
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: message }]
-            }
-          ]
-        })
-      });
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: message }]
+          }
+        ]
+      })
+    });
 
-      const rawText = await upstream.text();
-      let data = null;
-      try {
-        data = JSON.parse(rawText);
-      } catch (_) {}
+    const rawText = await upstream.text();
+    let data = null;
+    try {
+      data = JSON.parse(rawText);
+    } catch (_) {}
 
-      if (!upstream.ok) {
-        const errDetail = data?.error?.message || rawText || `HTTP ${upstream.status}`;
-        lastErrorMessage = errDetail;
-        lastStatus = upstream.status;
-
-        const fallbackEligible =
-          upstream.status === 404 ||
-          upstream.status === 429 ||
-          upstream.status === 503 ||
-          /not found|high demand|overloaded|unavailable|quota|rate|unsupported|no longer available/i.test(errDetail);
-
-        if (fallbackEligible) {
-          continue;
-        }
-
-        return res.status(upstream.status).json({ error: errDetail });
-      }
-
-      const reply = extractReplyText(data);
-      if (reply) {
-        return res.status(200).json({ reply, model: modelName });
-      }
-
-      lastErrorMessage = "أعاد النموذج استجابة فارغة.";
-    } catch (err) {
-      lastErrorMessage = err?.message || "حدث خطأ أثناء الاتصال بواجهة Gemini.";
+    if (!upstream.ok) {
+      const errDetail = data?.error?.message || rawText || `HTTP ${upstream.status}`;
+      return res.status(upstream.status).json({ error: errDetail });
     }
-  }
 
-  return res.status(lastStatus).json({ error: lastErrorMessage });
+    const reply = extractReplyText(data);
+    if (!reply) {
+      return res.status(502).json({ error: "أعاد النموذج استجابة فارغة." });
+    }
+
+    return res.status(200).json({ reply, model: modelName });
+  } catch (err) {
+    return res.status(502).json({
+      error: err?.message || "حدث خطأ أثناء الاتصال بواجهة Gemini."
+    });
+  }
 }
